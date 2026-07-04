@@ -1,0 +1,2189 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RDF Stock Hoist Level Calculator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #15212f;
+      --muted: #64748b;
+      --line: #d7dee8;
+      --panel: #ffffff;
+      --bg: #f4f7fb;
+      --field: #f9fbfd;
+      --blue: #1d4ed8;
+      --cyan: #0891b2;
+      --green: #15803d;
+      --amber: #b45309;
+      --red: #b91c1c;
+      --shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background:
+        linear-gradient(180deg, #eef5fb 0%, var(--bg) 260px, #ffffff 100%);
+      color: var(--ink);
+    }
+
+    button, input, select { font: inherit; }
+
+    .page {
+      width: min(1260px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: 24px 0 42px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: end;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(24px, 3vw, 38px);
+      line-height: 1.12;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin: 0;
+      font-size: 15px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      min-height: 40px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
+      white-space: nowrap;
+    }
+
+    .btn.primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+
+    .btn.warn {
+      color: var(--red);
+      border-color: #fecaca;
+      background: #fff7f7;
+    }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(330px, 0.85fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .results-panel {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .results-panel > .upload-area {
+      order: -1;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-head {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .settings {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(120px, 1fr));
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    label {
+      display: grid;
+      gap: 5px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    input[type="number"], input[type="text"], select {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 8px 10px;
+      background: var(--field);
+      color: var(--ink);
+      outline: none;
+    }
+
+    input[type="number"]:focus, input[type="text"]:focus, select:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.13);
+      background: #fff;
+    }
+
+    .pit {
+      padding: 16px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .zone-board {
+      display: grid;
+      grid-template-columns: minmax(118px, 0.72fr) minmax(170px, 1.28fr) minmax(170px, 1fr) minmax(118px, 0.72fr) minmax(118px, 0.72fr);
+      grid-template-rows: repeat(3, minmax(116px, auto));
+      gap: 0;
+      border: 1px solid #111827;
+      background: #111827;
+      min-width: 824px;
+    }
+
+    .zone-card, .blocked-card {
+      border: 0;
+      outline: 1px solid #111827;
+      border-radius: 0;
+      min-height: 116px;
+      background: #dbe7f1;
+      padding: 7px 8px;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .zone-title {
+      font-weight: 800;
+      color: #0f172a;
+      text-decoration: underline;
+      letter-spacing: 0;
+      font-size: 15px;
+      line-height: 1.15;
+    }
+
+    .level-label {
+      color: #111827;
+      font-size: 16px;
+    }
+
+    .zone-input-row {
+      align-self: start;
+      display: grid;
+      grid-template-columns: minmax(70px, 122px) auto;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding-top: 3px;
+    }
+
+    .zone-card input {
+      font-size: clamp(16px, 2vw, 18px);
+      font-weight: 500;
+      color: #c1121f;
+      text-align: center;
+      padding: 0 2px 1px;
+      min-height: 24px;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid #c1121f;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .unit {
+      color: #0f172a;
+      font-weight: 500;
+      font-size: 16px;
+    }
+
+    .zone-result {
+      display: none;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 8px;
+    }
+
+    .zone-result strong { color: var(--ink); }
+
+    .blocked-card {
+      align-items: center;
+      justify-items: center;
+      text-align: center;
+      color: #ffffff;
+      background: #000000;
+      font-size: clamp(17px, 2vw, 20px);
+      font-weight: 500;
+      padding: 8px 4px;
+    }
+
+    .calc-strip {
+      display: grid;
+      grid-template-columns: minmax(270px, 1fr) minmax(230px, 0.8fr) minmax(290px, 1fr);
+      gap: 14px 22px;
+      align-items: end;
+      margin-top: 0;
+      padding-top: 0;
+      font-size: 17px;
+      min-width: 824px;
+    }
+
+    .shutter-door {
+      grid-column: 2 / 4;
+      justify-self: stretch;
+      background: #93d050;
+      border: 2px solid #111827;
+      border-top: 0;
+      text-align: center;
+      min-height: 30px;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+    }
+
+    .calc-field {
+      display: grid;
+      grid-template-columns: auto minmax(86px, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      color: #111827;
+    }
+
+    .calc-field.stock-field {
+      grid-column: 2 / 3;
+    }
+
+    .calc-field input,
+    .calc-field output {
+      min-height: 30px;
+      border: 0;
+      border-radius: 0;
+      padding: 3px 8px;
+      text-align: right;
+      background: transparent;
+      color: #0f172a;
+      box-shadow: none;
+      width: 100%;
+      font-size: 17px;
+    }
+
+    .calc-field .red-cell {
+      background: #ff0000;
+      color: #111827;
+      text-decoration: underline;
+    }
+
+    .calc-field .yellow-cell {
+      background: #fff200;
+      color: #111827;
+      text-decoration: underline;
+    }
+
+    .calc-field .green-cell {
+      background: #93d050;
+      color: #111827;
+      text-decoration: underline;
+    }
+
+    .calc-label-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 210px;
+      color: #111827;
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding: 14px 16px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      background: #fbfdff;
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: clamp(22px, 2.5vw, 32px);
+      line-height: 1;
+      color: var(--green);
+    }
+
+    .metric.negative strong { color: var(--red); }
+    .metric.amber strong { color: var(--amber); }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 13px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 8px 10px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child, td:first-child { text-align: left; }
+    th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 700;
+    }
+
+    tbody tr:hover { background: #f8fbff; }
+    tfoot td {
+      font-weight: 800;
+      background: #f1f5f9;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      max-height: 430px;
+      border-top: 1px solid var(--line);
+    }
+
+    .upload-area {
+      padding: 14px 16px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .file-drop {
+      border: 1px dashed #94a3b8;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 14px;
+      display: grid;
+      gap: 9px;
+      cursor: pointer;
+    }
+
+    .file-drop input { display: none; }
+
+    .preview {
+      display: none;
+      background: #0f172a;
+      border-radius: 8px;
+      overflow: hidden;
+      max-height: 430px;
+    }
+
+    .preview img {
+      width: 100%;
+      display: block;
+      object-fit: contain;
+      max-height: 430px;
+    }
+
+    .ocr-tools {
+      display: grid;
+      gap: 8px;
+    }
+
+    .ai-tools {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      align-items: end;
+    }
+
+    .line-tools {
+      display: grid;
+      gap: 8px;
+      border: 1px solid #dbe4ef;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .line-webhook-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .line-webhook-status strong {
+      color: #166534;
+      font-size: 13px;
+    }
+
+    .line-admin-settings {
+      border-top: 1px solid #dbe4ef;
+      padding-top: 8px;
+    }
+
+    .line-admin-settings summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .line-url-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    #n8nWebhookUrl[readonly] {
+      background: #eef2f7;
+      color: #64748b;
+    }
+
+    .history-tools {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      border-top: 1px solid var(--line);
+      background: #fbfdff;
+    }
+
+    .history-tools .btn {
+      min-height: 34px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    .history-empty {
+      padding: 12px 16px;
+      color: var(--muted);
+      font-size: 13px;
+      border-top: 1px solid var(--line);
+    }
+
+    .ai-tools .btn {
+      min-height: 38px;
+      justify-content: center;
+    }
+
+    .api-key-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: end;
+    }
+
+    .api-key-row.connected {
+      grid-template-columns: 1fr auto;
+      border: 1px solid #bbf7d0;
+      background: #f0fdf4;
+      color: #166534;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .api-key-row.connected label {
+      display: none;
+    }
+
+    .api-connected-text {
+      display: none;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .api-key-row.connected .api-connected-text {
+      display: block;
+    }
+
+    .model-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .model-tab {
+      min-height: 38px;
+      border: 0;
+      border-right: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .model-tab:last-child {
+      border-right: 0;
+    }
+
+    .model-tab.active {
+      background: #1d4ed8;
+      color: #fff;
+    }
+
+    .ocr-status {
+      border: 1px solid #dbe4ef;
+      background: #f8fafc;
+      color: #475569;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      line-height: 1.4;
+      min-height: 38px;
+    }
+
+    .ocr-status.good {
+      border-color: #bbf7d0;
+      background: #f0fdf4;
+      color: #166534;
+    }
+
+    .ocr-status.warn {
+      border-color: #fed7aa;
+      background: #fff7ed;
+      color: #9a3412;
+    }
+
+    .missing-zones {
+      display: none;
+      border: 1px solid #fecaca;
+      background: #fff1f2;
+      color: #991b1b;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .missing-zones.show {
+      display: block;
+    }
+
+    .missing-zones strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .zone-card.estimated {
+      background: #fff7ed;
+    }
+
+    .zone-card.estimated input {
+      background: rgba(251, 191, 36, 0.2);
+    }
+
+    .zone-note {
+      color: #9a3412;
+      font-size: 11px;
+      line-height: 1.25;
+      min-height: 14px;
+      text-align: center;
+    }
+
+    .remark-cell {
+      white-space: normal;
+      min-width: 180px;
+      text-align: left;
+      color: #64748b;
+    }
+
+    .remark-cell.warn {
+      color: #9a3412;
+      font-weight: 600;
+    }
+
+    .notes {
+      padding: 12px 16px 16px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      border-top: 1px solid var(--line);
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: 180ms ease;
+      pointer-events: none;
+      z-index: 10;
+      font-size: 14px;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .share-report {
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 1100px;
+      background: #ffffff;
+      color: #111827;
+      padding: 24px;
+      border: 1px solid #d7dee8;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+
+    .share-report h3 {
+      margin: 0 0 6px;
+      font-size: 28px;
+    }
+
+    .share-report .share-meta {
+      color: #64748b;
+      font-size: 15px;
+      margin-bottom: 16px;
+    }
+
+    .share-report .share-board {
+      margin-bottom: 16px;
+    }
+
+    .share-report .share-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .share-report .share-metric {
+      border: 1px solid #d7dee8;
+      border-radius: 8px;
+      padding: 12px;
+      background: #f8fafc;
+    }
+
+    .share-report .share-metric span {
+      display: block;
+      color: #64748b;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .share-report .share-metric strong {
+      display: block;
+      color: #15803d;
+      font-size: 27px;
+    }
+
+    .share-report table {
+      font-size: 13px;
+    }
+
+    @media (max-width: 980px) {
+      header, .layout { grid-template-columns: 1fr; }
+      .toolbar { justify-content: flex-start; }
+      .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .summary-grid { grid-template-columns: 1fr; }
+      .calc-strip { grid-template-columns: minmax(270px, 1fr) minmax(230px, 0.8fr) minmax(290px, 1fr); }
+    }
+
+    @media (max-width: 560px) {
+      .page { width: min(100% - 18px, 1260px); padding-top: 14px; }
+      .settings { grid-template-columns: 1fr; }
+      .toolbar .btn { flex: 1 1 calc(50% - 8px); justify-content: center; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .toolbar, .upload-area, .notes, .toast { display: none !important; }
+      .page { width: 100%; padding: 0; }
+      .layout { grid-template-columns: 1fr; }
+      .panel { box-shadow: none; break-inside: avoid; }
+      .table-wrap { max-height: none; overflow: visible; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <h1>RDF Stock จาก Hoist Level Waste Pit</h1>
+        <p class="subtitle">กรอกระดับ Hoist Level แต่ละโซนตามบอร์ดหน้างาน แล้วระบบจะคำนวณ Stock (Ton) ตามสูตรจาก Excel แนบ</p>
+      </div>
+      <div class="toolbar" aria-label="Actions">
+        <button class="btn" id="sampleBtn" type="button" title="ใส่ค่าตามรูปแนบ">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+          ใช้ค่าตัวอย่าง
+        </button>
+        <button class="btn" id="csvBtn" type="button" title="ดาวน์โหลด CSV">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+          CSV
+        </button>
+        <button class="btn" id="printBtn" type="button" title="พิมพ์หรือบันทึก PDF">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+          Print
+        </button>
+        <button class="btn primary" id="lineShareBtn" type="button" title="Capture และส่งต่อไป LINE">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          ส่ง LINE
+        </button>
+        <button class="btn warn" id="clearBtn" type="button" title="ล้างค่าที่กรอก">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          ล้าง
+        </button>
+      </div>
+    </header>
+
+    <section class="layout">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>กรอก Hoist Level แต่ละ Zone</h2>
+          <span class="hint">หน่วย: m</span>
+        </div>
+        <div class="settings">
+          <label>วันที่ / กะ
+            <input id="shiftName" type="text" value="Jun 2026 - 07.00" />
+          </label>
+          <label>Floor Level (m)
+            <input id="floorLevel" type="number" step="0.01" value="34.25" />
+          </label>
+          <label>Waste Density (Ton/m3)
+            <input id="density" type="number" step="0.01" value="0.35" />
+          </label>
+          <label>Grab Service Level (m)
+            <input id="grabServiceLevel" type="number" step="0.01" value="29.14" />
+          </label>
+          <input id="minimumGrab" type="hidden" value="417.9" />
+        </div>
+        <div class="pit">
+          <div class="zone-board" id="zoneBoard" aria-label="Waste pit zone inputs"></div>
+          <div class="calc-strip" aria-label="RDF stock calculation summary">
+            <div class="shutter-door">Shutter door</div>
+            <div>
+              <div class="calc-field">
+                <span>Waste Density</span>
+                <input id="densityMirror" type="number" step="0.01" value="0.35" aria-label="Waste Density mirror" />
+                <span></span>
+              </div>
+              <div class="calc-field">
+                <span>Floor Level</span>
+                <input id="floorMirror" class="red-cell" type="number" step="0.01" value="34.25" aria-label="Floor Level mirror" />
+                <span>m</span>
+              </div>
+              <div class="calc-label-row">
+                <span>Level</span>
+                <span>Stock</span>
+              </div>
+            </div>
+            <div>
+              <div class="calc-field">
+                <span>Grab Service Level</span>
+                <input id="grabMirror" class="yellow-cell" type="number" step="0.01" value="29.14" aria-label="Grab Service Level mirror" />
+                <span></span>
+              </div>
+              <div class="calc-field stock-field">
+                <span>Stock</span>
+                <output id="boardStock" class="green-cell">0.00</output>
+                <span>Ton</span>
+              </div>
+            </div>
+            <div class="calc-field">
+              <span>Upper Limit Level&gt;</span>
+              <output id="upperLimit" class="red-cell">24.14</output>
+              <span>m</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel results-panel">
+        <div class="panel-head">
+          <h2>สรุป RDF Stock</h2>
+          <span class="hint" id="statusText">คำนวณอัตโนมัติ</span>
+        </div>
+        <div class="summary-grid">
+          <div class="metric">
+            <span>Total Stock</span>
+            <strong id="totalStock">0.00 Ton</strong>
+          </div>
+          <div class="metric">
+            <span>Average Hoist Level</span>
+            <strong id="avgLevel">0.00 m</strong>
+          </div>
+        </div>
+        <strong id="remainingStock" hidden>0.00 Ton</strong>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Zone</th>
+                <th>Hoist</th>
+                <th>Level</th>
+                <th>Area</th>
+                <th>Stock</th>
+                <th>Remark</th>
+              </tr>
+            </thead>
+            <tbody id="resultBody"></tbody>
+            <tfoot>
+              <tr>
+                <td colspan="4">รวม</td>
+                <td id="tableTotal">0.00 Ton</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="panel-head">
+          <h2>ประวัติ Total Stock</h2>
+          <span class="hint" id="historyCount">0 records</span>
+        </div>
+        <div class="history-tools">
+          <button class="btn" id="historyCsvBtn" type="button">Export History CSV</button>
+          <button class="btn warn" id="clearHistoryBtn" type="button">ล้างข้อมูลในเครื่อง</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Shift</th>
+                <th>Total</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+          <div class="history-empty" id="historyEmpty">ยังไม่มีประวัติ</div>
+        </div>
+        <div class="upload-area">
+          <label class="file-drop" for="photoInput">
+            <strong>Upload รูประดับ Hoist จาก Operator</strong>
+            <span class="hint">อัปโหลดรูปแล้วกด “อ่านด้วย AI Vision” ระบบจะเติมค่าแต่ละ Zone ให้ กรุณาตรวจทานตัวเลขสีแดงก่อนใช้งาน</span>
+            <input id="photoInput" type="file" accept="image/*" />
+          </label>
+          <div class="ocr-tools">
+            <div class="ai-tools">
+              <div class="api-key-row connected" id="visionBackendRow">
+                <label>AI Vision backend (n8n)
+                  <input id="visionWebhookUrl" type="url" value="https://n8n.scgp.app/webhook/rdf-stock-vision" placeholder="https://n8n.example/webhook/rdf-stock-vision" />
+                </label>
+                <span class="api-connected-text">ผู้ใช้งานไม่ต้องกรอก API key</span>
+              </div>
+              <details>
+                <summary>ตั้งค่า OpenAI API โดยตรง (สำหรับผู้ดูแล / fallback)</summary>
+                <div class="api-key-row" id="apiKeyRow">
+                  <label>OpenAI API key สำหรับ AI Vision
+                    <input id="openaiApiKey" type="password" autocomplete="off" placeholder="sk-..." />
+                  </label>
+                  <span class="api-connected-text">OpenAI API connected</span>
+                  <button class="btn" id="clearApiKeyBtn" type="button">เปลี่ยน key</button>
+                </div>
+              </details>
+              <input id="visionModel" type="hidden" value="gpt-4.1" />
+              <div class="model-tabs" aria-label="AI Vision model">
+                <button class="model-tab active" type="button" data-model="gpt-4.1" onclick="window.setVisionModel && window.setVisionModel('gpt-4.1')">gpt-4.1</button>
+                <button class="model-tab" type="button" data-model="gpt-4.1-mini" onclick="window.setVisionModel && window.setVisionModel('gpt-4.1-mini')">4.1 mini</button>
+                <button class="model-tab" type="button" data-model="gpt-4o" onclick="window.setVisionModel && window.setVisionModel('gpt-4o')">gpt-4o</button>
+              </div>
+              <button class="btn primary" id="visionPhotoBtn" type="button" onclick="if (window.readLevelsWithVisionModel) { window.readLevelsWithVisionModel(); } else if (window.globalThis && globalThis.readLevelsWithVisionModel) { globalThis.readLevelsWithVisionModel(); } else { document.getElementById('ocrStatus').textContent='AI Vision ยังไม่พร้อม กรุณา refresh หน้าแล้วลองใหม่'; document.getElementById('ocrStatus').className='ocr-status warn'; }" title="ใช้โมเดล Vision อ่านรูปและคาดการณ์ตัวเลข">
+                อ่านด้วย AI Vision
+              </button>
+            </div>
+            <button class="btn" id="photoSampleBtn" type="button" title="ใส่ค่าจากรูปบอร์ดตัวอย่าง">
+              ใช้ค่าจากรูปตัวอย่างเดิม
+            </button>
+            <div class="line-tools">
+              <div class="line-webhook-status">
+                <strong>LINE ผ่าน n8n พร้อมใช้งาน</strong>
+                <span class="hint">Production webhook</span>
+              </div>
+              <details class="line-admin-settings">
+                <summary>ตั้งค่าผู้ดูแล: Webhook URL</summary>
+                <label>n8n Webhook URL
+                  <input id="n8nWebhookUrl" type="url" value="https://n8n.scgp.app/webhook/rdf-stock-line" readonly />
+                </label>
+                <div class="line-url-actions">
+                  <button class="btn" id="editLineWebhookBtn" type="button">แก้ไข URL</button>
+                  <button class="btn" id="saveLineWebhookBtn" type="button" disabled>บันทึก URL</button>
+                  <button class="btn warn" id="resetLineWebhookBtn" type="button">คืนค่าเดิม</button>
+                </div>
+              </details>
+              <span class="hint">ปุ่ม “ส่ง LINE” จะส่งภาพ Layout และข้อมูล Stock ไปยัง LINE ที่ตั้งค่าใน n8n</span>
+            </div>
+            <div class="ocr-status" id="ocrStatus">ยังไม่ได้อัปโหลดรูป</div>
+            <div class="missing-zones" id="missingZones"></div>
+          </div>
+          <div class="preview" id="previewBox">
+            <img id="previewImg" alt="Uploaded hoist level board" />
+          </div>
+        </div>
+        <div class="notes">
+          สูตรตาม Excel: Stock = Zone Area x (Floor Level - Hoist Level) x Waste Density. พื้นที่ Zone 1,3,5,8,10,11 = 6.9 x 7.5, Zone 2,4,9,12 = 8.2 x 7.5, Zone 6 = 10 x 7.1, Zone 7 = 10 x 6.9.
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyARi-0UAj9tK_CF2MIxz5dHYvoai6tq5M0",
+      authDomain: "rdf-stock.firebaseapp.com",
+      projectId: "rdf-stock",
+      storageBucket: "rdf-stock.firebasestorage.app",
+      messagingSenderId: "980060689901",
+      appId: "1:980060689901:web:00eb788847b6fe766f03e4",
+      measurementId: "G-QHQRSS5JHW",
+    };
+    firebase.initializeApp(firebaseConfig);
+    const firebaseAuth = firebase.auth();
+    const firestoreDb = firebase.firestore();
+    let firebaseReady = null;
+
+    const DEFAULT_LINE_WEBHOOK_URL = "https://n8n.scgp.app/webhook/rdf-stock-line-v2";
+    const LEGACY_LINE_WEBHOOK_URL = "https://n8n.scgp.app/webhook/rdf-stock-line";
+    const zones = [
+      { zone: 1, area: 6.9 * 7.5, cell: "A4" },
+      { zone: 2, area: 8.2 * 7.5, cell: "A8" },
+      { zone: 3, area: 6.9 * 7.5, cell: "C4" },
+      { zone: 4, area: 8.2 * 7.5, cell: "C8" },
+      { zone: 5, area: 6.9 * 7.5, cell: "C12" },
+      { zone: 6, area: 10 * 7.1, cell: "E8" },
+      { zone: 7, area: 10 * 6.9, cell: "E12" },
+      { zone: 8, area: 6.9 * 7.5, cell: "G4" },
+      { zone: 9, area: 8.2 * 7.5, cell: "G8" },
+      { zone: 10, area: 6.9 * 7.5, cell: "G12" },
+      { zone: 11, area: 6.9 * 7.5, cell: "I4" },
+      { zone: 12, area: 8.2 * 7.5, cell: "I8" },
+    ];
+
+    const boardLayout = [
+      1, 3, "hopper", 8, 11,
+      2, 4, 6, 9, 12,
+      "service1", 5, 7, 10, "service2",
+    ];
+
+    const sampleValues = {
+      1: 23.74, 2: 24.27, 3: 22.04, 4: 23.70, 5: 24.60, 6: 28.09,
+      7: 31.40, 8: 26.15, 9: 26.86, 10: 25.50, 11: 26.33, 12: 26.71,
+    };
+
+    const zoneMap = new Map(zones.map((z) => [z.zone, z]));
+    const board = document.getElementById("zoneBoard");
+    const resultBody = document.getElementById("resultBody");
+    const toast = document.getElementById("toast");
+    let uploadedPhotoDataUrl = "";
+    let zoneRemarks = {};
+    let historyTimer = null;
+
+    function formatNumber(value, digits = 2) {
+      if (!Number.isFinite(value)) return "-";
+      return value.toLocaleString("en-US", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+    }
+
+    function showToast(text) {
+      toast.textContent = text;
+      toast.classList.add("show");
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    function setOcrStatus(text, tone = "") {
+      const el = document.getElementById("ocrStatus");
+      el.textContent = text;
+      el.className = `ocr-status ${tone}`.trim();
+    }
+
+    function setMissingZones(missingZones = []) {
+      const el = document.getElementById("missingZones");
+      if (!el) return;
+      if (!missingZones.length) {
+        el.classList.remove("show");
+        el.innerHTML = "";
+        return;
+      }
+      el.classList.add("show");
+      el.innerHTML = `<strong>Zone ที่ระบบอ่าน/คาดการณ์ไม่ได้</strong><span>Zone ${missingZones.join(", ")} ต้องกรอกหรือตรวจแก้ด้วยมือ</span>`;
+    }
+
+    function updateApiKeyUi() {
+      const keyInput = document.getElementById("openaiApiKey");
+      const row = document.getElementById("apiKeyRow");
+      const hasKey = keyInput.value.trim().length > 0;
+      row.classList.toggle("connected", hasKey);
+      if (hasKey) localStorage.setItem("rdfOpenAiApiKey", keyInput.value.trim());
+    }
+
+    function setVisionModel(model) {
+      document.getElementById("visionModel").value = model;
+      localStorage.setItem("rdfVisionModel", model);
+      document.querySelectorAll(".model-tab").forEach((button) => {
+        button.classList.toggle("active", button.dataset.model === model);
+      });
+    }
+
+    function loadStockHistory() {
+      try {
+        return JSON.parse(localStorage.getItem("rdfStockHistory") || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveStockHistory(history) {
+      localStorage.setItem("rdfStockHistory", JSON.stringify(history.slice(0, 300)));
+    }
+
+    function ensureFirebaseReady() {
+      if (!firebaseReady) {
+        firebaseReady = firebaseAuth.currentUser
+          ? Promise.resolve(firebaseAuth.currentUser)
+          : firebaseAuth.signInAnonymously().then((credential) => credential.user);
+      }
+      return firebaseReady;
+    }
+
+    async function saveRecordToFirebase(record) {
+      try {
+        const user = await ensureFirebaseReady();
+        await firestoreDb.collection("rdfStockHistory").doc(record.id).set({
+          ...record,
+          createdBy: user.uid,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+        return true;
+      } catch (error) {
+        firebaseReady = null;
+        console.warn("Firebase history save failed", error);
+        showToast("บันทึกในเครื่องแล้ว แต่ Firebase ยังไม่สำเร็จ");
+        return false;
+      }
+    }
+
+    async function syncHistoryFromFirebase() {
+      try {
+        await ensureFirebaseReady();
+        const snapshot = await firestoreDb.collection("rdfStockHistory")
+          .orderBy("createdAt", "desc")
+          .limit(300)
+          .get();
+        const remoteHistory = snapshot.docs.map((doc) => ({
+          ...doc.data(),
+          id: doc.id,
+        }));
+        const remoteIds = new Set(remoteHistory.map((item) => item.id));
+        const mergedHistory = [
+          ...remoteHistory,
+          ...loadStockHistory().filter((item) => !remoteIds.has(item.id)),
+        ]
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+          .slice(0, 300);
+        saveStockHistory(mergedHistory);
+        renderStockHistory();
+        return true;
+      } catch (error) {
+        firebaseReady = null;
+        console.warn("Firebase history load failed", error);
+        return false;
+      }
+    }
+
+    function detectRecordSource(rows) {
+      const remarks = rows.map((row) => row.remark || "").join(" ");
+      if (/AI Vision/i.test(remarks)) return "AI Vision";
+      if (/OCR|crop|คาดการณ์/i.test(remarks)) return "OCR/Estimate";
+      return "Manual";
+    }
+
+    function renderStockHistory() {
+      const history = loadStockHistory();
+      document.getElementById("historyCount").textContent = `${history.length} records`;
+      document.getElementById("historyEmpty").style.display = history.length ? "none" : "block";
+      document.getElementById("historyBody").innerHTML = history.slice(0, 50).map((item) => `
+        <tr>
+          <td>${new Date(item.createdAt).toLocaleString("th-TH")}</td>
+          <td>${item.shiftName}</td>
+          <td>${formatNumber(item.totalStockTon)} Ton</td>
+          <td>${item.source}</td>
+        </tr>
+      `).join("");
+    }
+
+    function scheduleStockHistory(rows, total, remaining, avg) {
+      const complete = rows.every((row) => row.hasValue);
+      if (!complete) return;
+      window.clearTimeout(historyTimer);
+      const snapshot = JSON.stringify({
+        shiftName: document.getElementById("shiftName").value || "",
+        floorLevel: getNumber("floorLevel", 34.25),
+        density: getNumber("density", 0.35),
+        values: rows.map((row) => [row.zone, Number(row.hoist.toFixed(2))]),
+      });
+      historyTimer = window.setTimeout(() => {
+        const history = loadStockHistory();
+        if (history[0] && history[0].snapshot === snapshot) return;
+        const record = {
+          id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          createdAt: new Date().toISOString(),
+          shiftName: document.getElementById("shiftName").value || "RDF Stock",
+          totalStockTon: Number(total.toFixed(2)),
+          remainingTon: Number(remaining.toFixed(2)),
+          averageHoist: Number(avg.toFixed(2)),
+          source: detectRecordSource(rows),
+          snapshot,
+          rows: rows.map((row) => ({
+            zone: row.zone,
+            hoist: Number(row.hoist.toFixed(2)),
+            stockTon: Number(row.stock.toFixed(2)),
+            remark: row.remark || "",
+          })),
+        };
+        history.unshift(record);
+        saveStockHistory(history);
+        renderStockHistory();
+        saveRecordToFirebase(record).then((saved) => {
+          if (saved) syncHistoryFromFirebase();
+        });
+      }, 900);
+    }
+
+    function exportHistoryCsv() {
+      const history = loadStockHistory();
+      const lines = [[
+        "Created At", "Shift", "Total Stock (Ton)", "Average Hoist (m)", "Source",
+      ], ...history.map((item) => [
+        item.createdAt,
+        item.shiftName,
+        item.totalStockTon,
+        item.averageHoist,
+        item.source,
+      ])];
+      const csv = lines.map((line) => line.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\n");
+      const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `rdf_stock_history_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("ดาวน์โหลด History CSV แล้ว");
+    }
+
+    function currentBlankZones() {
+      return zones
+        .map((z) => z.zone)
+        .filter((zone) => {
+          const input = document.getElementById(`zone-${zone}`);
+          return !input || input.value.trim() === "";
+        });
+    }
+
+    function makeZoneCard(zoneNo) {
+      const zone = zoneMap.get(zoneNo);
+      const article = document.createElement("article");
+      article.className = "zone-card";
+      article.innerHTML = `
+        <div class="zone-title">Zone ${zone.zone}</div>
+        <div class="level-label">Level Hoist</div>
+        <div class="zone-input-row">
+          <input id="zone-${zone.zone}" inputmode="decimal" type="number" min="0" max="60" step="0.01" placeholder="0.00" data-zone="${zone.zone}" aria-label="Zone ${zone.zone} Hoist Level" />
+          <span class="unit">m</span>
+        </div>
+        <div class="zone-note" id="note-${zone.zone}"></div>
+        <div class="zone-result">
+          <span>Stock</span>
+          <strong id="stock-${zone.zone}">0.00 Ton</strong>
+        </div>
+      `;
+      return article;
+    }
+
+    function makeBlockedCard(kind) {
+      const div = document.createElement("div");
+      div.className = "blocked-card";
+      div.textContent = kind === "hopper" ? "Hopper" : kind === "service1" ? "Grab Service 1" : "Grab Service 2";
+      return div;
+    }
+
+    function renderBoard() {
+      board.innerHTML = "";
+      boardLayout.forEach((item) => {
+        board.appendChild(typeof item === "number" ? makeZoneCard(item) : makeBlockedCard(item));
+      });
+    }
+
+    function getNumber(id, fallback = 0) {
+      const value = Number(document.getElementById(id).value);
+      return Number.isFinite(value) ? value : fallback;
+    }
+
+    function syncValue(sourceId, targetId) {
+      const source = document.getElementById(sourceId);
+      const target = document.getElementById(targetId);
+      if (source && target && target.value !== source.value) target.value = source.value;
+    }
+
+    function calculate() {
+      syncValue("floorLevel", "floorMirror");
+      syncValue("density", "densityMirror");
+      syncValue("grabServiceLevel", "grabMirror");
+      const floorLevel = getNumber("floorLevel", 34.25);
+      const density = getNumber("density", 0.35);
+      const minimumGrab = getNumber("minimumGrab", 417.9);
+      const grabServiceLevel = getNumber("grabServiceLevel", 29.14);
+      const rows = [];
+
+      for (const zone of zones) {
+        const input = document.getElementById(`zone-${zone.zone}`);
+        const rawValue = input.value.trim();
+        const hoist = Number(rawValue);
+        const hasValue = rawValue !== "" && Number.isFinite(hoist);
+        const level = hasValue ? floorLevel - hoist : 0;
+        const stock = hasValue ? zone.area * level * density : 0;
+        const remark = hasValue ? (zoneRemarks[zone.zone] || "") : "ยังไม่มีค่า: OCR อ่าน/คาดการณ์ไม่ได้หรือยังไม่ได้กรอก";
+        rows.push({ ...zone, hoist, hasValue, level, stock, remark });
+        document.getElementById(`stock-${zone.zone}`).textContent = `${formatNumber(stock)} Ton`;
+        input.style.borderColor = hasValue && level < 0 ? "#ef4444" : "";
+        const card = input.closest(".zone-card");
+        const isEstimated = /คาดการณ์|ไม่ชัด|confidence ต่ำ/i.test(remark);
+        card.classList.toggle("estimated", isEstimated);
+        document.getElementById(`note-${zone.zone}`).textContent = remark ? (isEstimated ? "คาดการณ์" : "OCR") : "";
+        input.title = remark || "";
+      }
+
+      const total = rows.reduce((sum, row) => sum + row.stock, 0);
+      const entered = rows.filter((row) => row.hasValue);
+      const avg = entered.length ? entered.reduce((sum, row) => sum + row.hoist, 0) / entered.length : 0;
+      const remaining = total - minimumGrab;
+
+      document.getElementById("totalStock").textContent = `${formatNumber(total)} Ton`;
+      document.getElementById("remainingStock").textContent = `${formatNumber(remaining)} Ton`;
+      document.getElementById("avgLevel").textContent = `${formatNumber(avg)} m`;
+      document.getElementById("tableTotal").textContent = `${formatNumber(total)} Ton`;
+      document.getElementById("boardStock").textContent = formatNumber(total);
+      document.getElementById("upperLimit").textContent = formatNumber(grabServiceLevel - 5);
+      document.getElementById("statusText").textContent = `${entered.length}/12 zones entered`;
+      setMissingZones(currentBlankZones());
+      scheduleStockHistory(rows, total, remaining, avg);
+
+      const remainingMetric = document.getElementById("remainingStock").closest(".metric");
+      if (remainingMetric) remainingMetric.classList.toggle("negative", remaining < 0);
+
+      resultBody.innerHTML = rows.map((row) => `
+        <tr>
+          <td>Zone ${row.zone}</td>
+          <td>${row.hasValue ? formatNumber(row.hoist) : "-"}</td>
+          <td>${row.hasValue ? formatNumber(row.level) : "-"}</td>
+          <td>${formatNumber(row.area)} m2</td>
+          <td>${formatNumber(row.stock)} Ton</td>
+          <td class="remark-cell ${/คาดการณ์|ไม่ชัด|confidence ต่ำ|ยังไม่มีค่า|อ่าน\/คาดการณ์ไม่ได้/i.test(row.remark) ? "warn" : ""}">${row.remark || "-"}</td>
+        </tr>
+      `).join("");
+
+      localStorage.setItem("rdfHoistCalculator", JSON.stringify({
+        shiftName: document.getElementById("shiftName").value,
+        floorLevel,
+        density,
+        minimumGrab,
+        grabServiceLevel,
+        zoneRemarks,
+        values: Object.fromEntries(rows.map((row) => [row.zone, row.hasValue ? row.hoist : ""])),
+      }));
+
+      return rows;
+    }
+
+    function loadSaved() {
+      const raw = localStorage.getItem("rdfHoistCalculator");
+      if (!raw) return;
+      try {
+        const saved = JSON.parse(raw);
+        ["shiftName", "floorLevel", "density", "minimumGrab", "grabServiceLevel"].forEach((id) => {
+          if (saved[id] !== undefined) document.getElementById(id).value = saved[id];
+        });
+        if (saved.values) {
+          for (const [zone, value] of Object.entries(saved.values)) {
+            const input = document.getElementById(`zone-${zone}`);
+            if (input) input.value = value;
+          }
+        }
+        if (saved.zoneRemarks) zoneRemarks = saved.zoneRemarks;
+      } catch {
+        localStorage.removeItem("rdfHoistCalculator");
+      }
+    }
+
+    function exportCsv() {
+      const rows = calculate();
+      const shiftName = document.getElementById("shiftName").value || "RDF Stock";
+      const header = ["Shift", "Zone", "Excel Cell", "Hoist Level (m)", "Floor Level (m)", "Waste Density", "Area (m2)", "Level (m)", "Stock (Ton)", "Remark"];
+      const floorLevel = getNumber("floorLevel", 34.25);
+      const density = getNumber("density", 0.35);
+      const lines = [header, ...rows.map((row) => [
+        shiftName,
+        `Zone ${row.zone}`,
+        row.cell,
+        row.hasValue ? row.hoist : "",
+        floorLevel,
+        density,
+        row.area,
+        row.hasValue ? row.level : "",
+        row.stock,
+        row.remark || "",
+      ])];
+      const csv = lines.map((line) => line.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
+      const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `rdf_stock_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("ดาวน์โหลด CSV แล้ว");
+    }
+
+    function buildLineShareText() {
+      const shiftName = document.getElementById("shiftName").value || "RDF Stock";
+      return [
+        `RDF Stock - ${shiftName}`,
+        `Total Stock: ${document.getElementById("totalStock").textContent}`,
+        `Average Hoist: ${document.getElementById("avgLevel").textContent}`,
+      ].join("\n");
+    }
+
+    function buildStockPayload() {
+      const rows = calculate().map((row) => ({
+        zone: row.zone,
+        hoist: row.hasValue ? Number(row.hoist.toFixed(2)) : null,
+        level: row.hasValue ? Number(row.level.toFixed(2)) : null,
+        area: Number(row.area.toFixed(2)),
+        stockTon: Number(row.stock.toFixed(2)),
+        remark: row.remark || "",
+      }));
+      return {
+        shiftName: document.getElementById("shiftName").value || "RDF Stock",
+        generatedAt: new Date().toISOString(),
+        floorLevel: getNumber("floorLevel", 34.25),
+        wasteDensity: getNumber("density", 0.35),
+        grabServiceLevel: getNumber("grabServiceLevel", 29.14),
+        minimumGrabTon: getNumber("minimumGrab", 417.9),
+        totalStockText: document.getElementById("totalStock").textContent,
+        remainingText: document.getElementById("remainingStock").textContent,
+        averageHoistText: document.getElementById("avgLevel").textContent,
+        totalStockTon: rows.reduce((sum, row) => sum + (row.stockTon || 0), 0),
+        rows,
+        messageText: buildLineShareText(),
+      };
+    }
+
+    function ensureHtml2CanvasLoaded() {
+      if (window.html2canvas) return Promise.resolve(window.html2canvas);
+      if (window.__html2canvasLoading) return window.__html2canvasLoading;
+      window.__html2canvasLoading = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
+        script.async = true;
+        script.crossOrigin = "anonymous";
+        script.onload = () => window.html2canvas ? resolve(window.html2canvas) : reject(new Error("capture library did not initialize"));
+        script.onerror = () => reject(new Error("capture library failed to load"));
+        document.head.appendChild(script);
+      });
+      return window.__html2canvasLoading;
+    }
+
+    function buildShareReport() {
+      calculate();
+      const report = document.createElement("div");
+      report.className = "share-report";
+      const boardClone = document.querySelector(".pit").cloneNode(true);
+      report.innerHTML = `
+        <h3>RDF Stock Hoist Level</h3>
+        <div class="share-meta">${document.getElementById("shiftName").value || "-"} | Generated ${new Date().toLocaleString("th-TH")}</div>
+        <div class="share-board"></div>
+        <div class="share-summary">
+          <div class="share-metric"><span>Total Stock</span><strong>${document.getElementById("totalStock").textContent}</strong></div>
+          <div class="share-metric"><span>Average Hoist Level</span><strong>${document.getElementById("avgLevel").textContent}</strong></div>
+        </div>
+      `;
+      report.querySelector(".share-board").appendChild(boardClone);
+      document.body.appendChild(report);
+      return report;
+    }
+
+    async function captureStockReportBlob() {
+      const capture = await ensureHtml2CanvasLoaded();
+      const report = buildShareReport();
+      try {
+        const canvas = await capture(report, {
+          backgroundColor: "#ffffff",
+          scale: Math.min(2, window.devicePixelRatio || 1.5),
+          useCORS: true,
+          logging: false,
+        });
+        return await new Promise((resolve) => canvas.toBlob(resolve, "image/png", 0.95));
+      } finally {
+        report.remove();
+      }
+    }
+
+    async function shareToLine() {
+      const button = document.getElementById("lineShareBtn");
+      button.disabled = true;
+      showToast("กำลังสร้างรูปสำหรับส่ง LINE...");
+      try {
+        const blob = await captureStockReportBlob();
+        if (!blob) throw new Error("สร้างรูปไม่สำเร็จ");
+        const filename = `rdf_stock_${new Date().toISOString().slice(0, 10)}.png`;
+        const file = new File([blob], filename, { type: "image/png" });
+        const text = buildLineShareText();
+        const webhookUrl = document.getElementById("n8nWebhookUrl").value.trim();
+        if (webhookUrl) {
+          const form = new FormData();
+          form.append("image", file);
+          form.append("payload", JSON.stringify(buildStockPayload()));
+          const response = await fetch(webhookUrl, {
+            method: "POST",
+            body: form,
+            mode: "cors",
+          });
+          if (!response.ok) {
+            const errorText = await response.text().catch(() => "");
+            throw new Error(`n8n webhook error ${response.status}: ${errorText.slice(0, 180)}`);
+          }
+          const result = await response.json().catch(() => ({}));
+          if (result.ok !== true) {
+            const statuses = Array.isArray(result.statuses) ? result.statuses.map(Number) : [];
+            if (statuses.includes(429)) {
+              const quota = Number(result.lineHealth?.quota?.value);
+              const used = Number(result.lineHealth?.consumption?.totalUsage);
+              const usageText = Number.isFinite(quota) && Number.isFinite(used)
+                ? ` (${used}/${quota})`
+                : "";
+              throw new Error(`โควตาส่งข้อความ LINE รายเดือนเต็มแล้ว${usageText} กรุณารอรอบเดือนใหม่หรือเพิ่มแพ็กเกจ LINE OA`);
+            }
+            throw new Error(result.message || "n8n ไม่ยืนยันการส่ง LINE");
+          }
+          const deliveryText = Number.isFinite(Number(result.sent))
+            ? `${Number(result.sent)}/${Number.isFinite(Number(result.total)) ? Number(result.total) : 1} กลุ่ม`
+            : "ครบทุกกลุ่ม";
+          showToast(`n8n ยืนยันส่ง LINE ${deliveryText}`);
+          setOcrStatus(`n8n ยืนยันส่งข้อความและภาพไป LINE สำเร็จ ${deliveryText}`, "good");
+          return;
+        }
+
+        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          await navigator.share({ title: "RDF Stock", text, files: [file] });
+          showToast("เปิดหน้าต่างแชร์แล้ว");
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+        await navigator.clipboard?.writeText(text).catch(() => {});
+        window.open(`https://social-plugins.line.me/lineit/share?text=${encodeURIComponent(text)}`, "_blank");
+        showToast("ดาวน์โหลดรูปแล้ว และเปิด LINE share text");
+      } catch (error) {
+        setOcrStatus(`ส่ง LINE ไม่สำเร็จ: ${error.message}`, "warn");
+        showToast("ส่ง LINE ไม่สำเร็จ");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function loadImage(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+    }
+
+    function ensureTesseractLoaded() {
+      if (window.Tesseract) return Promise.resolve(window.Tesseract);
+      if (window.__tesseractLoading) return window.__tesseractLoading;
+
+      window.__tesseractLoading = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+        script.async = true;
+        script.crossOrigin = "anonymous";
+        script.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error("OCR library did not initialize"));
+        script.onerror = () => reject(new Error("OCR library failed to load"));
+        document.head.appendChild(script);
+      });
+      return window.__tesseractLoading;
+    }
+
+    async function makeOcrCanvas(dataUrl) {
+      const img = await loadImage(dataUrl);
+      const maxWidth = 1800;
+      const scale = Math.min(1, maxWidth / img.naturalWidth);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = image.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const gray = (data[i] * 0.25) + (data[i + 1] * 0.35) + (data[i + 2] * 0.4);
+        const contrast = Math.max(0, Math.min(255, (gray - 95) * 1.75 + 120));
+        data[i] = data[i + 1] = data[i + 2] = contrast;
+      }
+      ctx.putImageData(image, 0, 0);
+      return canvas;
+    }
+
+    function normalizeOcrText(text) {
+      return text
+        .toUpperCase()
+        .replace(/[Oo]/g, "0")
+        .replace(/[|Il]/g, "1")
+        .replace(/,/g, ".")
+        .replace(/\s+/g, " ");
+    }
+
+    function wordText(word) {
+      return normalizeOcrText(String(word && (word.text || word.symbols?.map((s) => s.text).join("") || "")));
+    }
+
+    function wordConfidence(word) {
+      const confidence = Number(word && word.confidence);
+      return Number.isFinite(confidence) ? confidence : 50;
+    }
+
+    function parseOcrLevels(rawText, ocrData = {}) {
+      const text = normalizeOcrText(rawText);
+      const values = {};
+      const remarks = {};
+      const confidences = {};
+
+      zones.forEach(({ zone }) => {
+        const patterns = [
+          new RegExp(`Z\\s*0?NE\\s*0?${zone}(?!\\d)[^0-9]{0,45}(\\d{2}\\.\\d{1,2}|\\d{4})`, "i"),
+          new RegExp(`ZONE\\s*0?${zone}(?!\\d)[^0-9]{0,45}(\\d{2}\\.\\d{1,2}|\\d{4})`, "i"),
+        ];
+        for (const pattern of patterns) {
+          const match = text.match(pattern);
+          if (!match) continue;
+          const parsed = parseOcrNumber(match[1]);
+          if (parsed >= 15 && parsed <= 40) {
+            values[zone] = parsed;
+            remarks[zone] = "OCR อ่านจากรูป";
+            confidences[zone] = 70;
+            break;
+          }
+        }
+      });
+
+      const orderedZones = boardLayout.filter((item) => typeof item === "number");
+      const words = Array.isArray(ocrData.words) ? ocrData.words : [];
+      const numberWords = words
+        .map((word) => ({
+          value: parseOcrNumber(wordText(word)),
+          confidence: wordConfidence(word),
+          text: wordText(word),
+          bbox: word.bbox || {},
+        }))
+        .filter((item) => item.value >= 15 && item.value <= 40);
+
+      const decimalMatches = numberWords.length
+        ? numberWords.map((item) => item.value)
+        : [...text.matchAll(/\b(\d{2}\.\d{1,2}|\d{4})\b/g)]
+          .map((match) => parseOcrNumber(match[1]))
+          .filter((value) => value >= 15 && value <= 40);
+
+      if (Object.keys(values).length < 8 && decimalMatches.length >= 12) {
+        orderedZones.forEach((zone, index) => {
+          if (decimalMatches[index] !== undefined) {
+            values[zone] = decimalMatches[index];
+            const confidence = numberWords[index] ? numberWords[index].confidence : Number(ocrData.confidence || 45);
+            confidences[zone] = confidence;
+            remarks[zone] = confidence >= 65
+              ? "OCR อ่านจากรูปตามตำแหน่ง Zone"
+              : "คาดการณ์จากภาพไม่ชัด: OCR confidence ต่ำ กรุณาตรวจทาน";
+          }
+        });
+      }
+
+      Object.keys(values).forEach((zoneKey) => {
+        const zone = Number(zoneKey);
+        const confidence = confidences[zone] ?? Number(ocrData.confidence || 50);
+        if (confidence < 55 && !/คาดการณ์/.test(remarks[zone] || "")) {
+          remarks[zone] = "คาดการณ์จากตัวหนังสือที่ไม่ชัด กรุณาตรวจทาน";
+        }
+      });
+
+      return { values, remarks, confidences };
+    }
+
+    function parseOcrNumber(value) {
+      const clean = String(value).replace(",", ".").trim();
+      if (/^\d{4}$/.test(clean)) return Number(`${clean.slice(0, 2)}.${clean.slice(2)}`);
+      if (/^\d{3}$/.test(clean)) return Number(`${clean.slice(0, 2)}.${clean.slice(2)}`);
+      return Number(clean);
+    }
+
+    function cropCanvas(source, x, y, width, height) {
+      const crop = document.createElement("canvas");
+      crop.width = Math.max(1, Math.round(width));
+      crop.height = Math.max(1, Math.round(height));
+      const ctx = crop.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(source, x, y, width, height, 0, 0, crop.width, crop.height);
+      return crop;
+    }
+
+    function zoneGridPosition(zone) {
+      const index = boardLayout.indexOf(zone);
+      return { col: index % 5, row: Math.floor(index / 5) };
+    }
+
+    function parseSingleCellNumber(text) {
+      const normalized = normalizeOcrText(text);
+      const candidates = [...normalized.matchAll(/(\d{2}\.\d{1,2}|\d{4}|\d{2,3})/g)]
+        .map((match) => parseOcrNumber(match[1]))
+        .filter((value) => value >= 15 && value <= 40);
+      return candidates[0];
+    }
+
+    async function estimateMissingZonesFromCells(ocr, canvas, parsed) {
+      const cellWidth = canvas.width / 5;
+      const cellHeight = canvas.height / 3;
+      const missingZones = zones.map((z) => z.zone).filter((zone) => parsed.values[zone] === undefined);
+
+      for (const zone of missingZones) {
+        const { col, row } = zoneGridPosition(zone);
+        const crop = cropCanvas(
+          canvas,
+          col * cellWidth + cellWidth * 0.08,
+          row * cellHeight + cellHeight * 0.34,
+          cellWidth * 0.84,
+          cellHeight * 0.48,
+        );
+        try {
+          const cellResult = await ocr.recognize(crop, "eng", {
+            workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+            corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core-simd.wasm.js",
+            langPath: "https://tessdata.projectnaptha.com/4.0.0",
+            tessedit_char_whitelist: "0123456789.,",
+          });
+          const value = parseSingleCellNumber(cellResult.data.text || "");
+          if (value >= 15 && value <= 40) {
+            const confidence = Number(cellResult.data.confidence || 35);
+            parsed.values[zone] = value;
+            parsed.confidences[zone] = confidence;
+            parsed.remarks[zone] = confidence >= 65
+              ? "OCR อ่านจาก crop เฉพาะ Zone"
+              : "คาดการณ์จาก crop เฉพาะ Zone เพราะภาพ/ตัวหนังสือไม่ชัด กรุณาตรวจทาน";
+          }
+        } catch {
+          parsed.remarks[zone] = "อ่านภาพไม่สำเร็จใน Zone นี้ กรุณากรอกมือ";
+        }
+      }
+      return parsed;
+    }
+
+    function extractResponseText(responseJson) {
+      if (responseJson.output_text) return responseJson.output_text;
+      const chunks = [];
+      (responseJson.output || []).forEach((item) => {
+        (item.content || []).forEach((content) => {
+          if (content.text) chunks.push(content.text);
+          if (content.type === "output_text" && content.text) chunks.push(content.text);
+        });
+      });
+      return chunks.join("\n");
+    }
+
+    function parseJsonFromText(text) {
+      const trimmed = String(text || "").trim();
+      const fence = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fence) {
+        try { return JSON.parse(fence[1].trim()); } catch {}
+      }
+      try {
+        return JSON.parse(trimmed);
+      } catch {
+        const start = trimmed.indexOf("{");
+        if (start < 0) throw new Error("No JSON object found in AI response");
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        for (let i = start; i < trimmed.length; i += 1) {
+          const char = trimmed[i];
+          if (inString) {
+            if (escaped) {
+              escaped = false;
+            } else if (char === "\\") {
+              escaped = true;
+            } else if (char === "\"") {
+              inString = false;
+            }
+            continue;
+          }
+          if (char === "\"") inString = true;
+          if (char === "{") depth += 1;
+          if (char === "}") {
+            depth -= 1;
+            if (depth === 0) return JSON.parse(trimmed.slice(start, i + 1));
+          }
+        }
+        throw new Error("AI response JSON was incomplete");
+      }
+    }
+
+    function normalizeVisionResult(json) {
+      const result = { values: {}, remarks: {}, confidences: {} };
+      const source = json.zones || json;
+      zones.forEach(({ zone }) => {
+        const item = source[String(zone)] || source[zone] || {};
+        const rawValue = typeof item === "object" ? item.value : item;
+        const value = parseOcrNumber(rawValue);
+        if (!(value >= 15 && value <= 40)) return;
+        const confidenceRaw = typeof item === "object" ? Number(item.confidence) : 0.75;
+        const confidence = confidenceRaw > 1 ? confidenceRaw / 100 : confidenceRaw;
+        const unclear = typeof item === "object" && (item.unclear || item.estimated || item.best_guess);
+        const remark = typeof item === "object" && item.remark ? String(item.remark) : "";
+        result.values[zone] = value;
+        result.confidences[zone] = confidence;
+        result.remarks[zone] = unclear || confidence < 0.7
+          ? `AI Vision คาดการณ์จากภาพไม่ชัด (confidence ${Math.round(confidence * 100)}%). ${remark || "กรุณาตรวจทาน"}`
+          : `AI Vision อ่านจากรูป (confidence ${Math.round(confidence * 100)}%). ${remark || "กรุณาตรวจทาน"}`
+      });
+      return result;
+    }
+
+    async function readLevelsWithVisionModel() {
+      if (!uploadedPhotoDataUrl) {
+        setOcrStatus("กรุณาอัปโหลดรูปก่อนใช้ AI Vision", "warn");
+        showToast("กรุณาอัปโหลดรูปก่อน");
+        return;
+      }
+
+      const apiKey = document.getElementById("openaiApiKey").value.trim();
+      const visionWebhookUrl = document.getElementById("visionWebhookUrl").value.trim();
+      const model = document.getElementById("visionModel").value.trim() || "gpt-4.1";
+      if (!apiKey && !visionWebhookUrl) {
+        setOcrStatus("ยังไม่ได้ตั้งค่า AI Vision backend หรือ OpenAI API key", "warn");
+        showToast("กรุณาตั้งค่า AI Vision");
+        return;
+      }
+
+      const button = document.getElementById("visionPhotoBtn");
+      button.disabled = true;
+      setOcrStatus("AI Vision กำลังอ่านรูปทั้งภาพและคาดการณ์ตัวเลขราย Zone...", "");
+      setMissingZones([]);
+
+      try {
+        const prompt = [
+          "You are reading a waste pit hoist level board from an operator photo.",
+          "The board layout is exactly 5 columns x 3 rows:",
+          "Row 1: Zone 1, Zone 3, Hopper, Zone 8, Zone 11.",
+          "Row 2: Zone 2, Zone 4, Zone 6, Zone 9, Zone 12.",
+          "Row 3: Grab Service 1, Zone 5, Zone 7, Zone 10, Grab Service 2.",
+          "Read the blue handwritten numeric Hoist Level in meters for zones 1-12 only.",
+          "Use spatial reasoning from the grid positions, not only OCR text. The numeric value is usually written in the lower half of each zone cell.",
+          "Ignore Hopper, Grab Service, light glare, divider lines, and labels. Do not copy values from other zones.",
+          "The answer should be what a careful human operator would read from the board.",
+          "If a number is partially unclear but visually inferable, return the best guess and mark unclear=true with a Thai remark.",
+          "If a zone cannot be inferred, set value=null and explain in Thai.",
+          "Return only JSON. Do not include markdown, explanation, or text outside JSON.",
+        ].join("\\n");
+
+        const openAiBody = {
+          model,
+          input: [{
+            role: "user",
+            content: [
+              { type: "input_text", text: prompt },
+              { type: "input_image", image_url: uploadedPhotoDataUrl, detail: "high" },
+            ],
+          }],
+          text: {
+            format: {
+              type: "json_schema",
+              name: "hoist_levels",
+              strict: true,
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  zones: {
+                    type: "object",
+                    additionalProperties: false,
+                    properties: Object.fromEntries(Array.from({ length: 12 }, (_, i) => {
+                      const zone = String(i + 1);
+                      return [zone, {
+                        type: "object",
+                        additionalProperties: false,
+                        properties: {
+                          value: { type: ["number", "null"] },
+                          confidence: { type: "number" },
+                          unclear: { type: "boolean" },
+                          remark: { type: "string" },
+                        },
+                        required: ["value", "confidence", "unclear", "remark"],
+                      }];
+                    })),
+                    required: Array.from({ length: 12 }, (_, i) => String(i + 1)),
+                  },
+                },
+                required: ["zones"],
+              },
+            },
+          },
+        };
+
+        let response;
+        const requestOpenAiDirectly = () => fetch("https://api.openai.com/v1/responses", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify(openAiBody),
+        });
+        if (visionWebhookUrl) {
+          localStorage.setItem("rdfVisionWebhookUrl", visionWebhookUrl);
+          const form = new FormData();
+          form.append("request", JSON.stringify(openAiBody));
+          response = await fetch(visionWebhookUrl, { method: "POST", body: form });
+          if (!response.ok && apiKey) response = await requestOpenAiDirectly();
+        } else {
+          response = await requestOpenAiDirectly();
+        }
+
+        const responseJson = await response.json();
+        if (!response.ok) {
+          throw new Error(responseJson.error?.message || `OpenAI API error ${response.status}`);
+        }
+
+        const text = extractResponseText(responseJson);
+        const parsedJson = parseJsonFromText(text);
+        const parsed = normalizeVisionResult(parsedJson);
+        const detectedZones = Object.keys(parsed.values).map(Number).sort((a, b) => a - b);
+        const estimatedZones = detectedZones.filter((zone) => /คาดการณ์|ไม่ชัด/i.test(parsed.remarks[zone] || ""));
+
+        detectedZones.forEach((zone) => {
+          document.getElementById(`zone-${zone}`).value = parsed.values[zone].toFixed(2);
+          zoneRemarks[zone] = parsed.remarks[zone] || "AI Vision อ่านจากรูป";
+        });
+        calculate();
+
+        const missingZones = zones.map((z) => z.zone).filter((zone) => !parsed.values[zone]);
+        setMissingZones(missingZones);
+        if (missingZones.length) {
+          setOcrStatus(`AI Vision อ่าน/คาดการณ์ได้ ${detectedZones.length}/12 zones. อ่าน/คาดการณ์ไม่ได้: Zone ${missingZones.join(", ")}${estimatedZones.length ? `. ค่าคาดการณ์: Zone ${estimatedZones.join(", ")}` : ""}`, "warn");
+        } else if (estimatedZones.length) {
+          setOcrStatus(`AI Vision อ่านครบ 12 zones แต่มีค่าคาดการณ์จากภาพไม่ชัด: Zone ${estimatedZones.join(", ")} กรุณาตรวจทาน`, "warn");
+        } else {
+          setOcrStatus("AI Vision อ่านครบ 12 zones แล้ว กรุณาตรวจทานตัวเลขอีกครั้ง", "good");
+        }
+        showToast("AI Vision อ่านรูปเสร็จแล้ว");
+      } catch (error) {
+        setOcrStatus(`AI Vision อ่านรูปไม่สำเร็จ: ${error.message}`, "warn");
+        setMissingZones(currentBlankZones());
+        showToast("AI Vision อ่านไม่สำเร็จ");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function readLevelsFromUploadedPhoto() {
+      if (!uploadedPhotoDataUrl) {
+        setOcrStatus("กรุณาอัปโหลดรูปก่อนอ่านค่า", "warn");
+        showToast("กรุณาอัปโหลดรูปก่อน");
+        return;
+      }
+      const button = document.getElementById("readPhotoBtn");
+      button.disabled = true;
+      setOcrStatus("กำลังโหลด OCR และอ่านตัวเลขจากรูป... อาจใช้เวลาประมาณ 10-30 วินาที", "");
+      try {
+        const ocr = await ensureTesseractLoaded();
+        const canvas = await makeOcrCanvas(uploadedPhotoDataUrl);
+        const result = await ocr.recognize(canvas, "eng", {
+          workerPath: "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+          corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core-simd.wasm.js",
+          langPath: "https://tessdata.projectnaptha.com/4.0.0",
+          logger: (message) => {
+            if (message.status === "recognizing text" && message.progress) {
+              setOcrStatus(`กำลังอ่านตัวเลขจากรูป... ${Math.round(message.progress * 100)}%`);
+            }
+          },
+          tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789., ",
+        });
+        const parsed = parseOcrLevels(result.data.text || "", result.data || {});
+        if (Object.keys(parsed.values).length < 12) {
+          setOcrStatus("OCR ทั้งภาพอ่านไม่ครบ กำลังคาดการณ์จาก crop ราย Zone...");
+          await estimateMissingZonesFromCells(ocr, canvas, parsed);
+        }
+        const detected = parsed.values;
+        const detectedZones = Object.keys(detected).map(Number).sort((a, b) => a - b);
+        const estimatedZones = detectedZones.filter((zone) => /คาดการณ์|ไม่ชัด|confidence ต่ำ/i.test(parsed.remarks[zone] || ""));
+
+        detectedZones.forEach((zone) => {
+          document.getElementById(`zone-${zone}`).value = detected[zone].toFixed(2);
+          zoneRemarks[zone] = parsed.remarks[zone] || "OCR อ่านจากรูป";
+        });
+        calculate();
+
+        if (detectedZones.length === 12) {
+          setMissingZones([]);
+          if (estimatedZones.length) {
+            setOcrStatus(`อ่าน/คาดการณ์ค่าจากรูปครบ 12 zones แล้ว แต่ Zone ${estimatedZones.join(", ")} เป็นค่าคาดการณ์จากภาพไม่ชัด กรุณาตรวจทาน`, "warn");
+          } else {
+            setOcrStatus(`อ่านค่าจากรูปครบ 12 zones แล้ว กรุณาตรวจทานตัวเลขอีกครั้ง`, "good");
+          }
+          showToast("อ่านค่าจากรูปครบแล้ว");
+        } else if (detectedZones.length > 0) {
+          const missingZones = zones.map((z) => z.zone).filter((zone) => !detected[zone]);
+          setMissingZones(missingZones);
+          const estimatedText = estimatedZones.length ? ` ค่าคาดการณ์: Zone ${estimatedZones.join(", ")}.` : "";
+          setOcrStatus(`อ่าน/คาดการณ์ได้ ${detectedZones.length}/12 zones: ${detectedZones.join(", ")}.${estimatedText} อ่าน/คาดการณ์ไม่ได้: Zone ${missingZones.join(", ")}`, "warn");
+          showToast(`อ่านได้ ${detectedZones.length}/12 zones`);
+        } else {
+          setMissingZones(zones.map((z) => z.zone));
+          setOcrStatus("OCR ไม่พบตัวเลขพอให้คาดการณ์ได้ กรุณากรอก/แก้ตัวเลขสีแดงจากรูปที่แสดงด้านล่าง", "warn");
+          showToast("อ่านตัวเลขจากรูปไม่ได้");
+        }
+      } catch (error) {
+        setMissingZones(currentBlankZones());
+        setOcrStatus("อ่านรูปไม่สำเร็จ กรุณาลองรูปที่ชัดขึ้น หรือตรวจ/กรอกค่าด้วยมือ", "warn");
+        showToast("OCR อ่านรูปไม่สำเร็จ");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    window.readLevelsWithVisionModel = readLevelsWithVisionModel;
+    globalThis.readLevelsWithVisionModel = readLevelsWithVisionModel;
+    window.setVisionModel = setVisionModel;
+    globalThis.setVisionModel = setVisionModel;
+
+    renderBoard();
+    loadSaved();
+    document.getElementById("openaiApiKey").value = localStorage.getItem("rdfOpenAiApiKey") || "";
+    document.getElementById("visionWebhookUrl").value =
+      localStorage.getItem("rdfVisionWebhookUrl") ||
+      "https://n8n.scgp.app/webhook/rdf-stock-vision";
+    const savedN8nUrl = localStorage.getItem("rdfN8nWebhookUrl") || "";
+    const hasAdminSavedLineUrl = localStorage.getItem("rdfN8nWebhookUrlAdminSaved") === "true";
+    const shouldUseSavedLineUrl =
+      hasAdminSavedLineUrl &&
+      /^https:\/\/[^/]+\/webhook\/.+/i.test(savedN8nUrl) &&
+      savedN8nUrl !== LEGACY_LINE_WEBHOOK_URL;
+    if (hasAdminSavedLineUrl && savedN8nUrl === LEGACY_LINE_WEBHOOK_URL) {
+      localStorage.setItem("rdfN8nWebhookUrl", DEFAULT_LINE_WEBHOOK_URL);
+      localStorage.setItem("rdfN8nWebhookUrlAdminSaved", "true");
+    }
+    document.getElementById("n8nWebhookUrl").value = shouldUseSavedLineUrl
+      ? savedN8nUrl
+      : DEFAULT_LINE_WEBHOOK_URL;
+    setVisionModel(localStorage.getItem("rdfVisionModel") || document.getElementById("visionModel").value || "gpt-4.1");
+    updateApiKeyUi();
+    calculate();
+    renderStockHistory();
+    syncHistoryFromFirebase();
+
+    document.querySelectorAll("input:not(#floorMirror):not(#densityMirror):not(#grabMirror)").forEach((input) => {
+      input.addEventListener("input", () => {
+        if (input.dataset.zone) delete zoneRemarks[input.dataset.zone];
+        calculate();
+      });
+    });
+
+    [
+      ["floorMirror", "floorLevel"],
+      ["densityMirror", "density"],
+      ["grabMirror", "grabServiceLevel"],
+    ].forEach(([mirrorId, sourceId]) => {
+      const mirror = document.getElementById(mirrorId);
+      const source = document.getElementById(sourceId);
+      mirror.addEventListener("input", () => {
+        source.value = mirror.value;
+        calculate();
+      });
+    });
+
+    function applyAttachedPhotoValues() {
+      zoneRemarks = {};
+      for (const [zone, value] of Object.entries(sampleValues)) {
+        document.getElementById(`zone-${zone}`).value = value;
+      }
+      document.getElementById("shiftName").value = "13 Jun 2026 - 07.00";
+      document.getElementById("floorLevel").value = "34.25";
+      document.getElementById("density").value = "0.35";
+      document.getElementById("grabServiceLevel").value = "29.14";
+      calculate();
+    }
+
+    document.getElementById("sampleBtn").addEventListener("click", () => {
+      applyAttachedPhotoValues();
+      showToast("ใส่ค่าตามรูปแนบแล้ว");
+    });
+
+    document.getElementById("photoSampleBtn").addEventListener("click", () => {
+      applyAttachedPhotoValues();
+      showToast("ใช้ค่าจากรูปแนบแล้ว");
+    });
+
+    document.getElementById("visionPhotoBtn").addEventListener("click", readLevelsWithVisionModel);
+    document.getElementById("openaiApiKey").addEventListener("input", updateApiKeyUi);
+    document.getElementById("visionWebhookUrl").addEventListener("input", (event) => {
+      localStorage.setItem("rdfVisionWebhookUrl", event.target.value.trim());
+    });
+    document.getElementById("editLineWebhookBtn").addEventListener("click", () => {
+      const input = document.getElementById("n8nWebhookUrl");
+      input.readOnly = false;
+      document.getElementById("saveLineWebhookBtn").disabled = false;
+      input.focus();
+      input.select();
+    });
+    document.getElementById("saveLineWebhookBtn").addEventListener("click", () => {
+      const input = document.getElementById("n8nWebhookUrl");
+      const value = input.value.trim();
+      if (!/^https:\/\/[^/]+\/webhook\/.+/i.test(value)) {
+        showToast("Webhook URL ไม่ถูกต้อง");
+        return;
+      }
+      localStorage.setItem("rdfN8nWebhookUrl", value);
+      localStorage.setItem("rdfN8nWebhookUrlAdminSaved", "true");
+      input.readOnly = true;
+      document.getElementById("saveLineWebhookBtn").disabled = true;
+      showToast("บันทึก Webhook URL แล้ว");
+    });
+    document.getElementById("resetLineWebhookBtn").addEventListener("click", () => {
+      const input = document.getElementById("n8nWebhookUrl");
+      localStorage.removeItem("rdfN8nWebhookUrl");
+      localStorage.removeItem("rdfN8nWebhookUrlAdminSaved");
+      input.value = DEFAULT_LINE_WEBHOOK_URL;
+      input.readOnly = true;
+      document.getElementById("saveLineWebhookBtn").disabled = true;
+      showToast("คืนค่า Production Webhook แล้ว");
+    });
+    document.getElementById("clearApiKeyBtn").addEventListener("click", () => {
+      document.getElementById("openaiApiKey").value = "";
+      localStorage.removeItem("rdfOpenAiApiKey");
+      updateApiKeyUi();
+      showToast("ล้าง API key แล้ว");
+    });
+    document.querySelectorAll(".model-tab").forEach((button) => {
+      button.addEventListener("click", () => setVisionModel(button.dataset.model));
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      zoneRemarks = {};
+      zones.forEach((zone) => document.getElementById(`zone-${zone.zone}`).value = "");
+      calculate();
+      showToast("ล้างค่า Hoist Level แล้ว");
+    });
+
+    document.getElementById("csvBtn").addEventListener("click", exportCsv);
+    document.getElementById("printBtn").addEventListener("click", () => window.print());
+    document.getElementById("lineShareBtn").addEventListener("click", shareToLine);
+    document.getElementById("historyCsvBtn").addEventListener("click", exportHistoryCsv);
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      localStorage.removeItem("rdfStockHistory");
+      renderStockHistory();
+      showToast("ล้างข้อมูลในเครื่องแล้ว ข้อมูล Firebase ยังอยู่");
+    });
+
+    document.getElementById("photoInput").addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        uploadedPhotoDataUrl = reader.result;
+        document.getElementById("previewImg").src = uploadedPhotoDataUrl;
+        document.getElementById("previewBox").style.display = "block";
+        setOcrStatus("โหลดรูปแล้ว กด “อ่านด้วย AI Vision” เพื่ออ่านค่าแต่ละ Zone", "good");
+        showToast("โหลดรูปแล้ว พร้อมอ่านด้วย AI Vision");
+      };
+      reader.readAsDataURL(file);
+    });
+  </script>
+</body>
+</html>
