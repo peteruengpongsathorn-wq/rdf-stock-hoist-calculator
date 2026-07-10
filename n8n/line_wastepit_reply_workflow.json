@@ -1,5 +1,5 @@
 {
-  "name": "LINE wastepit - Reply latest RDF from Firebase",
+  "name": "LINE wastepit - Firebase Anonymous Reply",
   "nodes": [
     {
       "parameters": {
@@ -12,7 +12,10 @@
       "name": "LINE Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [0, 0],
+      "position": [
+        0,
+        0
+      ],
       "webhookId": "line-rdf-register"
     },
     {
@@ -23,7 +26,10 @@
       "name": "Match wastepit",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [260, 0]
+      "position": [
+        260,
+        0
+      ]
     },
     {
       "parameters": {
@@ -53,34 +59,65 @@
       "name": "Is wastepit command?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [500, 0]
+      "position": [
+        500,
+        0
+      ]
     },
     {
       "parameters": {
-        "authentication": "googleFirebaseCloudFirestoreOAuth2Api",
-        "resource": "document",
-        "operation": "get",
-        "projectId": "rdf-stock",
-        "database": "(default)",
-        "collection": "rdfStockLatest",
-        "documentId": "bp-energy-2-supervisor",
-        "simple": true
+        "method": "POST",
+        "url": "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaSyARi-0UAj9tK_CF2MIxz5dHYvoai6tq5M0",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"returnSecureToken\":true}",
+        "options": {}
+      },
+      "id": "firebase-anonymous-auth",
+      "name": "Firebase Anonymous Auth",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://firestore.googleapis.com/v1/projects/rdf-stock/databases/(default)/documents/rdfStockLatest/bp-energy-2-supervisor?key=AIzaSyARi-0UAj9tK_CF2MIxz5dHYvoai6tq5M0",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Firebase Anonymous Auth').first().json.idToken }}"
+            }
+          ]
+        },
+        "options": {}
       },
       "id": "get-latest-rdf",
       "name": "Get latest RDF from Firebase",
-      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
-      "typeVersion": 1.1,
-      "position": [760, -120]
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        -120
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const request = $('Match wastepit').first().json;\nconst latest = $json;\nconst savedAt = latest.savedAt || latest.generatedAt || '-';\nconst text = [\n  'RDF Stock ล่าสุด',\n  `กะ: ${latest.shiftName || '-'}`,\n  `Total Stock: ${latest.totalStockText || '-'}`,\n  `Average Hoist: ${latest.averageHoistText || '-'}`,\n  `บันทึก: ${savedAt}`,\n].join('\\n');\n\nconst messages = [{ type: 'text', text }];\nif (latest.layoutImageUrl) {\n  messages.push({\n    type: 'image',\n    originalContentUrl: latest.layoutImageUrl,\n    previewImageUrl: latest.layoutImageUrl,\n  });\n}\n\nreturn [{\n  json: {\n    replyToken: request.replyToken,\n    messages,\n    reportSavedAt: savedAt,\n  },\n}];"
+        "jsCode": "const request = $('Match wastepit').first().json;\nfunction unwrap(value) {\n  if (!value || typeof value !== 'object') return value;\n  if ('stringValue' in value) return value.stringValue;\n  if ('doubleValue' in value) return value.doubleValue;\n  if ('integerValue' in value) return Number(value.integerValue);\n  if ('booleanValue' in value) return value.booleanValue;\n  if ('timestampValue' in value) return value.timestampValue;\n  if ('nullValue' in value) return null;\n  if ('arrayValue' in value) return (value.arrayValue.values || []).map(unwrap);\n  if ('mapValue' in value) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([key, field]) => [key, unwrap(field)]));\n  return null;\n}\nconst latest = Object.fromEntries(Object.entries($json.fields || {}).map(([key, field]) => [key, unwrap(field)]));\nif (!Object.keys(latest).length) throw new Error('No latest RDF record in Firebase');\nconst savedAt = latest.savedAt || latest.generatedAt || '-';\nconst text = [\n  'RDF Stock Latest',\n  `Shift: ${latest.shiftName || '-'}`,\n  `Total Stock: ${latest.totalStockText || '-'}`,\n  `Average Hoist: ${latest.averageHoistText || '-'}`,\n  `Saved: ${savedAt}`,\n].join('\\n');\nconst messages = [{ type: 'text', text }];\nif (latest.layoutImageUrl) messages.push({ type: 'image', originalContentUrl: latest.layoutImageUrl, previewImageUrl: latest.layoutImageUrl });\nreturn [{ json: { replyToken: request.replyToken, messages, reportSavedAt: savedAt } }];"
       },
       "id": "build-line-reply",
       "name": "Build LINE reply",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1020, -120]
+      "position": [
+        1280,
+        -120
+      ]
     },
     {
       "parameters": {
@@ -106,7 +143,10 @@
       "name": "Reply to LINE",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1280, -120],
+      "position": [
+        1540,
+        -120
+      ],
       "credentials": {
         "httpBearerAuth": {
           "name": "Bearer Auth account 13"
@@ -122,7 +162,10 @@
       "name": "Summarize reply",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1540, -120]
+      "position": [
+        1800,
+        -120
+      ]
     },
     {
       "parameters": {
@@ -134,7 +177,10 @@
       "name": "Respond to LINE",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1800, -120]
+      "position": [
+        2060,
+        -120
+      ]
     },
     {
       "parameters": {
@@ -146,65 +192,107 @@
       "name": "Ignore other messages",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [760, 140]
+      "position": [
+        760,
+        140
+      ]
     }
   ],
   "connections": {
     "LINE Webhook": {
-      "main": [[{
-        "node": "Match wastepit",
-        "type": "main",
-        "index": 0
-      }]]
+      "main": [
+        [
+          {
+            "node": "Match wastepit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Match wastepit": {
-      "main": [[{
-        "node": "Is wastepit command?",
-        "type": "main",
-        "index": 0
-      }]]
+      "main": [
+        [
+          {
+            "node": "Is wastepit command?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Is wastepit command?": {
       "main": [
-        [{
-          "node": "Get latest RDF from Firebase",
-          "type": "main",
-          "index": 0
-        }],
-        [{
-          "node": "Ignore other messages",
-          "type": "main",
-          "index": 0
-        }]
+        [
+          {
+            "node": "Firebase Anonymous Auth",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore other messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Get latest RDF from Firebase": {
-      "main": [[{
-        "node": "Build LINE reply",
-        "type": "main",
-        "index": 0
-      }]]
+      "main": [
+        [
+          {
+            "node": "Build LINE reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Build LINE reply": {
-      "main": [[{
-        "node": "Reply to LINE",
-        "type": "main",
-        "index": 0
-      }]]
+      "main": [
+        [
+          {
+            "node": "Reply to LINE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Reply to LINE": {
-      "main": [[{
-        "node": "Summarize reply",
-        "type": "main",
-        "index": 0
-      }]]
+      "main": [
+        [
+          {
+            "node": "Summarize reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Summarize reply": {
-      "main": [[{
-        "node": "Respond to LINE",
-        "type": "main",
-        "index": 0
-      }]]
+      "main": [
+        [
+          {
+            "node": "Respond to LINE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firebase Anonymous Auth": {
+      "main": [
+        [
+          {
+            "node": "Get latest RDF from Firebase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {

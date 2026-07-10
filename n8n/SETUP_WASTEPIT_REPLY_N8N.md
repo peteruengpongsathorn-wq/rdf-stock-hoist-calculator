@@ -23,7 +23,7 @@ The app uses Firebase Anonymous Auth, so operators can save the generated image 
 
 1. Deactivate the old workflow named `LINE RDF Group Registration`. It already owns the webhook path `line-rdf-register`.
 2. Import [n8n_line_wastepit_reply_workflow.json](n8n_line_wastepit_reply_workflow.json).
-3. Open **Get latest RDF from Firebase**. Create/select a **Google Cloud Firestore OAuth2** credential, sign in with an account that can read the `rdf-stock` Firebase project, then save the node.
+3. No Firebase credential is needed. The workflow signs in through Firebase Anonymous Auth, matching the web app's Firebase rules.
 4. Open **Reply to LINE** and select the existing LINE Channel Access Token credential (`Bearer Auth account 13`).
 5. Activate the workflow.
 6. Keep the existing LINE Developers webhook URL as `https://n8n.scgp.app/webhook/line-rdf-register` and keep **Use webhook** enabled.
