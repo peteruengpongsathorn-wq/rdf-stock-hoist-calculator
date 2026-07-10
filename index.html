@@ -498,11 +498,6 @@
       flex-wrap: wrap;
     }
 
-    #n8nWebhookUrl[readonly] {
-      background: #eef2f7;
-      color: #64748b;
-    }
-
     .history-tools {
       display: flex;
       gap: 8px;
@@ -791,9 +786,9 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
           Print
         </button>
-        <button class="btn primary" id="lineShareBtn" type="button" title="Capture และส่งต่อไป LINE">
+        <button class="btn primary" id="lineShareBtn" type="button" title="บันทึกผลล่าสุดพร้อมภาพ Layout">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-          ส่ง LINE
+          บันทึกผลล่าสุด
         </button>
         <button class="btn warn" id="clearBtn" type="button" title="ล้างค่าที่กรอก">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
@@ -963,21 +958,10 @@
             </button>
             <div class="line-tools">
               <div class="line-webhook-status">
-                <strong>LINE ผ่าน n8n พร้อมใช้งาน</strong>
-                <span class="hint">Production webhook</span>
+                <strong>LINE ตอบกลับจาก Firebase</strong>
+                <span class="hint">ไม่ใช้ Push message</span>
               </div>
-              <details class="line-admin-settings">
-                <summary>ตั้งค่าผู้ดูแล: Webhook URL</summary>
-                <label>n8n Webhook URL
-                  <input id="n8nWebhookUrl" type="url" value="https://n8n.scgp.app/webhook/rdf-stock-line" readonly />
-                </label>
-                <div class="line-url-actions">
-                  <button class="btn" id="editLineWebhookBtn" type="button">แก้ไข URL</button>
-                  <button class="btn" id="saveLineWebhookBtn" type="button" disabled>บันทึก URL</button>
-                  <button class="btn warn" id="resetLineWebhookBtn" type="button">คืนค่าเดิม</button>
-                </div>
-              </details>
-              <span class="hint">ปุ่ม “ส่ง LINE” จะส่งภาพ Layout และข้อมูล Stock ไปยัง LINE ที่ตั้งค่าใน n8n</span>
+              <span class="hint">กด “บันทึกผลล่าสุด” แล้วพิมพ์ <strong>wastepit</strong> ในกลุ่ม LINE ระบบจะตอบผลล่าสุดพร้อมภาพ Layout ภายใน 1 นาที โดยไม่สนตัวพิมพ์เล็ก/ใหญ่</span>
             </div>
             <div class="ocr-status" id="ocrStatus">ยังไม่ได้อัปโหลดรูป</div>
             <div class="missing-zones" id="missingZones"></div>
@@ -999,6 +983,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
   <script>
     const firebaseConfig = {
       apiKey: "AIzaSyARi-0UAj9tK_CF2MIxz5dHYvoai6tq5M0",
@@ -1012,10 +997,8 @@
     firebase.initializeApp(firebaseConfig);
     const firebaseAuth = firebase.auth();
     const firestoreDb = firebase.firestore();
+    const firebaseStorage = firebase.storage();
     let firebaseReady = null;
-
-    const DEFAULT_LINE_WEBHOOK_URL = "https://n8n.scgp.app/webhook/rdf-stock-line-v2";
-    const LEGACY_LINE_WEBHOOK_URL = "https://n8n.scgp.app/webhook/rdf-stock-line";
     const zones = [
       { zone: 1, area: 6.9 * 7.5, cell: "A4" },
       { zone: 2, area: 8.2 * 7.5, cell: "A8" },
@@ -1503,69 +1486,40 @@
       }
     }
 
-    async function shareToLine() {
+    async function saveLatestForLine() {
       const button = document.getElementById("lineShareBtn");
       button.disabled = true;
-      showToast("กำลังสร้างรูปสำหรับส่ง LINE...");
+      showToast("กำลังบันทึกผลล่าสุด...");
       try {
+        const payload = buildStockPayload();
+        if (!payload.rows.every((row) => Number.isFinite(row.hoist))) {
+          throw new Error("กรุณากรอก Hoist Level ให้ครบ 12 Zone ก่อนบันทึก");
+        }
         const blob = await captureStockReportBlob();
-        if (!blob) throw new Error("สร้างรูปไม่สำเร็จ");
-        const filename = `rdf_stock_${new Date().toISOString().slice(0, 10)}.png`;
-        const file = new File([blob], filename, { type: "image/png" });
-        const text = buildLineShareText();
-        const webhookUrl = document.getElementById("n8nWebhookUrl").value.trim();
-        if (webhookUrl) {
-          const form = new FormData();
-          form.append("image", file);
-          form.append("payload", JSON.stringify(buildStockPayload()));
-          const response = await fetch(webhookUrl, {
-            method: "POST",
-            body: form,
-            mode: "cors",
-          });
-          if (!response.ok) {
-            const errorText = await response.text().catch(() => "");
-            throw new Error(`n8n webhook error ${response.status}: ${errorText.slice(0, 180)}`);
-          }
-          const result = await response.json().catch(() => ({}));
-          if (result.ok !== true) {
-            const statuses = Array.isArray(result.statuses) ? result.statuses.map(Number) : [];
-            if (statuses.includes(429)) {
-              const quota = Number(result.lineHealth?.quota?.value);
-              const used = Number(result.lineHealth?.consumption?.totalUsage);
-              const usageText = Number.isFinite(quota) && Number.isFinite(used)
-                ? ` (${used}/${quota})`
-                : "";
-              throw new Error(`โควตาส่งข้อความ LINE รายเดือนเต็มแล้ว${usageText} กรุณารอรอบเดือนใหม่หรือเพิ่มแพ็กเกจ LINE OA`);
-            }
-            throw new Error(result.message || "n8n ไม่ยืนยันการส่ง LINE");
-          }
-          const deliveryText = Number.isFinite(Number(result.sent))
-            ? `${Number(result.sent)}/${Number.isFinite(Number(result.total)) ? Number(result.total) : 1} กลุ่ม`
-            : "ครบทุกกลุ่ม";
-          showToast(`n8n ยืนยันส่ง LINE ${deliveryText}`);
-          setOcrStatus(`n8n ยืนยันส่งข้อความและภาพไป LINE สำเร็จ ${deliveryText}`, "good");
-          return;
-        }
+        if (!blob) throw new Error("สร้างรูป Layout ไม่สำเร็จ");
 
-        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-          await navigator.share({ title: "RDF Stock", text, files: [file] });
-          showToast("เปิดหน้าต่างแชร์แล้ว");
-          return;
-        }
-
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        a.click();
-        URL.revokeObjectURL(url);
-        await navigator.clipboard?.writeText(text).catch(() => {});
-        window.open(`https://social-plugins.line.me/lineit/share?text=${encodeURIComponent(text)}`, "_blank");
-        showToast("ดาวน์โหลดรูปแล้ว และเปิด LINE share text");
+        const user = await ensureFirebaseReady();
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+        const imageRef = firebaseStorage.ref(`rdfStockReports/latest/${stamp}.png`);
+        await imageRef.put(blob, {
+          contentType: "image/png",
+          customMetadata: { owner: user.uid, source: "rdf-stock-hoist-calculator" },
+        });
+        const layoutImageUrl = await imageRef.getDownloadURL();
+        const latestRecord = {
+          ...payload,
+          layoutImageUrl,
+          command: "wastepit",
+          savedAt: new Date().toISOString(),
+          createdBy: user.uid,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        };
+        await firestoreDb.collection("rdfStockLatest").doc("bp-energy-2-supervisor").set(latestRecord);
+        showToast("บันทึกผลล่าสุดแล้ว");
+        setOcrStatus("บันทึกผลล่าสุดพร้อมภาพ Layout แล้ว พิมพ์ wastepit ในกลุ่ม LINE เพื่อดูรายงาน", "good");
       } catch (error) {
-        setOcrStatus(`ส่ง LINE ไม่สำเร็จ: ${error.message}`, "warn");
-        showToast("ส่ง LINE ไม่สำเร็จ");
+        setOcrStatus(`บันทึกผลล่าสุดไม่สำเร็จ: ${error.message}`, "warn");
+        showToast("บันทึกผลล่าสุดไม่สำเร็จ");
       } finally {
         button.disabled = false;
       }
@@ -2049,19 +2003,6 @@
     document.getElementById("visionWebhookUrl").value =
       localStorage.getItem("rdfVisionWebhookUrl") ||
       "https://n8n.scgp.app/webhook/rdf-stock-vision";
-    const savedN8nUrl = localStorage.getItem("rdfN8nWebhookUrl") || "";
-    const hasAdminSavedLineUrl = localStorage.getItem("rdfN8nWebhookUrlAdminSaved") === "true";
-    const shouldUseSavedLineUrl =
-      hasAdminSavedLineUrl &&
-      /^https:\/\/[^/]+\/webhook\/.+/i.test(savedN8nUrl) &&
-      savedN8nUrl !== LEGACY_LINE_WEBHOOK_URL;
-    if (hasAdminSavedLineUrl && savedN8nUrl === LEGACY_LINE_WEBHOOK_URL) {
-      localStorage.setItem("rdfN8nWebhookUrl", DEFAULT_LINE_WEBHOOK_URL);
-      localStorage.setItem("rdfN8nWebhookUrlAdminSaved", "true");
-    }
-    document.getElementById("n8nWebhookUrl").value = shouldUseSavedLineUrl
-      ? savedN8nUrl
-      : DEFAULT_LINE_WEBHOOK_URL;
     setVisionModel(localStorage.getItem("rdfVisionModel") || document.getElementById("visionModel").value || "gpt-4.1");
     updateApiKeyUi();
     calculate();
@@ -2115,35 +2056,6 @@
     document.getElementById("visionWebhookUrl").addEventListener("input", (event) => {
       localStorage.setItem("rdfVisionWebhookUrl", event.target.value.trim());
     });
-    document.getElementById("editLineWebhookBtn").addEventListener("click", () => {
-      const input = document.getElementById("n8nWebhookUrl");
-      input.readOnly = false;
-      document.getElementById("saveLineWebhookBtn").disabled = false;
-      input.focus();
-      input.select();
-    });
-    document.getElementById("saveLineWebhookBtn").addEventListener("click", () => {
-      const input = document.getElementById("n8nWebhookUrl");
-      const value = input.value.trim();
-      if (!/^https:\/\/[^/]+\/webhook\/.+/i.test(value)) {
-        showToast("Webhook URL ไม่ถูกต้อง");
-        return;
-      }
-      localStorage.setItem("rdfN8nWebhookUrl", value);
-      localStorage.setItem("rdfN8nWebhookUrlAdminSaved", "true");
-      input.readOnly = true;
-      document.getElementById("saveLineWebhookBtn").disabled = true;
-      showToast("บันทึก Webhook URL แล้ว");
-    });
-    document.getElementById("resetLineWebhookBtn").addEventListener("click", () => {
-      const input = document.getElementById("n8nWebhookUrl");
-      localStorage.removeItem("rdfN8nWebhookUrl");
-      localStorage.removeItem("rdfN8nWebhookUrlAdminSaved");
-      input.value = DEFAULT_LINE_WEBHOOK_URL;
-      input.readOnly = true;
-      document.getElementById("saveLineWebhookBtn").disabled = true;
-      showToast("คืนค่า Production Webhook แล้ว");
-    });
     document.getElementById("clearApiKeyBtn").addEventListener("click", () => {
       document.getElementById("openaiApiKey").value = "";
       localStorage.removeItem("rdfOpenAiApiKey");
@@ -2163,7 +2075,7 @@
 
     document.getElementById("csvBtn").addEventListener("click", exportCsv);
     document.getElementById("printBtn").addEventListener("click", () => window.print());
-    document.getElementById("lineShareBtn").addEventListener("click", shareToLine);
+    document.getElementById("lineShareBtn").addEventListener("click", saveLatestForLine);
     document.getElementById("historyCsvBtn").addEventListener("click", exportHistoryCsv);
     document.getElementById("clearHistoryBtn").addEventListener("click", () => {
       localStorage.removeItem("rdfStockHistory");

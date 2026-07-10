@@ -1,0 +1,217 @@
+{
+  "name": "LINE wastepit - Reply latest RDF from Firebase",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "line-rdf-register",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "line-wastepit-webhook",
+      "name": "LINE Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "line-rdf-register"
+    },
+    {
+      "parameters": {
+        "jsCode": "const allowedGroupId = 'C8876309b5a56a9ead0724ef931077289';\nconst events = Array.isArray($json.body?.events) ? $json.body.events : [];\nconst event = events.find((item) => item.type === 'message' && item.message?.type === 'text');\nconst command = String(event?.message?.text || '').trim().toLowerCase();\nconst isWastepit = Boolean(event && event.source?.type === 'group' && event.source?.groupId === allowedGroupId && command === 'wastepit');\n\nreturn [{\n  json: {\n    isWastepit,\n    replyToken: event?.replyToken || null,\n    groupId: event?.source?.groupId || null,\n    command,\n  },\n}];"
+      },
+      "id": "match-wastepit",
+      "name": "Match wastepit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "is-wastepit-command",
+              "leftValue": "={{ $json.isWastepit }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "is-wastepit",
+      "name": "Is wastepit command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [500, 0]
+    },
+    {
+      "parameters": {
+        "authentication": "googleFirebaseCloudFirestoreOAuth2Api",
+        "resource": "document",
+        "operation": "get",
+        "projectId": "rdf-stock",
+        "database": "(default)",
+        "collection": "rdfStockLatest",
+        "documentId": "bp-energy-2-supervisor",
+        "simple": true
+      },
+      "id": "get-latest-rdf",
+      "name": "Get latest RDF from Firebase",
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1.1,
+      "position": [760, -120]
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('Match wastepit').first().json;\nconst latest = $json;\nconst savedAt = latest.savedAt || latest.generatedAt || '-';\nconst text = [\n  'RDF Stock ล่าสุด',\n  `กะ: ${latest.shiftName || '-'}`,\n  `Total Stock: ${latest.totalStockText || '-'}`,\n  `Average Hoist: ${latest.averageHoistText || '-'}`,\n  `บันทึก: ${savedAt}`,\n].join('\\n');\n\nconst messages = [{ type: 'text', text }];\nif (latest.layoutImageUrl) {\n  messages.push({\n    type: 'image',\n    originalContentUrl: latest.layoutImageUrl,\n    previewImageUrl: latest.layoutImageUrl,\n  });\n}\n\nreturn [{\n  json: {\n    replyToken: request.replyToken,\n    messages,\n    reportSavedAt: savedAt,\n  },\n}];"
+      },
+      "id": "build-line-reply",
+      "name": "Build LINE reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1020, -120]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ replyToken: $json.replyToken, messages: $json.messages }) }}",
+        "options": {}
+      },
+      "id": "reply-line",
+      "name": "Reply to LINE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1280, -120],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Bearer Auth account 13"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $json;\nconst source = $('Build LINE reply').first().json;\nconst error = result.error || null;\nreturn [{\n  json: {\n    ok: !error,\n    replied: !error,\n    reportSavedAt: source.reportSavedAt,\n    message: error ? `LINE reply failed: ${error.message || error}` : 'LINE reply sent',\n  },\n}];"
+      },
+      "id": "summarize-reply",
+      "name": "Summarize reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, -120]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "respond-reply",
+      "name": "Respond to LINE",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1800, -120]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, ignored: true } }}",
+        "options": {}
+      },
+      "id": "respond-ignore",
+      "name": "Ignore other messages",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [760, 140]
+    }
+  ],
+  "connections": {
+    "LINE Webhook": {
+      "main": [[{
+        "node": "Match wastepit",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Match wastepit": {
+      "main": [[{
+        "node": "Is wastepit command?",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Is wastepit command?": {
+      "main": [
+        [{
+          "node": "Get latest RDF from Firebase",
+          "type": "main",
+          "index": 0
+        }],
+        [{
+          "node": "Ignore other messages",
+          "type": "main",
+          "index": 0
+        }]
+      ]
+    },
+    "Get latest RDF from Firebase": {
+      "main": [[{
+        "node": "Build LINE reply",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Build LINE reply": {
+      "main": [[{
+        "node": "Reply to LINE",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Reply to LINE": {
+      "main": [[{
+        "node": "Summarize reply",
+        "type": "main",
+        "index": 0
+      }]]
+    },
+    "Summarize reply": {
+      "main": [[{
+        "node": "Respond to LINE",
+        "type": "main",
+        "index": 0
+      }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
