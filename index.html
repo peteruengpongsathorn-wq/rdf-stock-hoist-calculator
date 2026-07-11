@@ -983,7 +983,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
   <script>
     const firebaseConfig = {
       apiKey: "AIzaSyARi-0UAj9tK_CF2MIxz5dHYvoai6tq5M0",
@@ -997,7 +996,6 @@
     firebase.initializeApp(firebaseConfig);
     const firebaseAuth = firebase.auth();
     const firestoreDb = firebase.firestore();
-    const firebaseStorage = firebase.storage();
     let firebaseReady = null;
     const zones = [
       { zone: 1, area: 6.9 * 7.5, cell: "A4" },
@@ -1486,6 +1484,32 @@
       }
     }
 
+    async function uploadLayoutToCloudinary(blob) {
+      const body = new FormData();
+      body.append("file", blob, "rdf-stock-layout.png");
+      body.append("upload_preset", "rdf_stock_unsigned");
+      body.append("folder", "rdf-stock");
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 30000);
+      try {
+        const response = await fetch("https://api.cloudinary.com/v1_1/dtsg1bvcg/image/upload", {
+          method: "POST",
+          body,
+          signal: controller.signal,
+        });
+        const result = await response.json();
+        if (!response.ok || !result.secure_url) {
+          throw new Error(result.error?.message || "อัปโหลดภาพ Layout ไม่สำเร็จ");
+        }
+        return result.secure_url;
+      } catch (error) {
+        if (error.name === "AbortError") throw new Error("อัปโหลดภาพ Layout ใช้เวลานานเกินไป");
+        throw error;
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }
+
     async function saveLatestForLine() {
       const button = document.getElementById("lineShareBtn");
       button.disabled = true;
@@ -1499,13 +1523,7 @@
         if (!blob) throw new Error("สร้างรูป Layout ไม่สำเร็จ");
 
         const user = await ensureFirebaseReady();
-        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-        const imageRef = firebaseStorage.ref(`rdfStockReports/latest/${stamp}.png`);
-        await imageRef.put(blob, {
-          contentType: "image/png",
-          customMetadata: { owner: user.uid, source: "rdf-stock-hoist-calculator" },
-        });
-        const layoutImageUrl = await imageRef.getDownloadURL();
+        const layoutImageUrl = await uploadLayoutToCloudinary(blob);
         const latestRecord = {
           ...payload,
           layoutImageUrl,
